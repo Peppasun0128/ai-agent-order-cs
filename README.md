@@ -1,6 +1,6 @@
-# AI 訂單客服代理｜Qwen2.5 與工具呼叫
+# AI 訂單客服系統｜Qwen2.5 與工具呼叫
 
-AI 新秀計畫第七期實作專案。客服代理依照使用者的訊息，判斷該查詢訂單、追蹤物流，還是先補問缺少的資訊。
+AI 新秀計畫第七期實作專案。系統依照使用者的訊息，判斷該查詢訂單、追蹤物流，還是先補問缺少的資訊。
 
 例如，收到「幫我查訂單 A123456789 目前狀態」時，預期產生以下呼叫。
 
@@ -28,7 +28,7 @@ AI 新秀計畫第七期實作專案。客服代理依照使用者的訊息，�
 
 另外 9 題需要追問，3 題未標註預期行為。程式列出這 12 題的原始回覆供人工檢視，不計入上述指標。
 
-## 執行與解讀
+## 執行評測
 
 在專案根目錄執行以下指令。
 
@@ -42,9 +42,9 @@ python -m lab2.eval
 
 [評測程式](lab2/eval.py)會顯示各指標的通過題數、分母和百分比。[模型用戶端](common/call_llm.py)使用 `VLLM_BASE_URL` 指定服務位置，預設為 `http://127.0.0.1:8299/v1`。評測前須確認服務實際載入的模型與 LoRA 設定。
 
-## 基準測試紀錄
+## 基礎模型測試結果
 
-使用 [Qwen2.5-3B-Instruct-GGUF](https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF) 的 Q4_K_M 量化版，未載入本專案的 LoRA 權重。32 題各執行一次，沿用 [b58fc05 版](https://github.com/Peppasun0128/ai-agent-order-cs/tree/b58fc05f8a8377da068db96d4fc43fc9f907f3bb)的系統提示詞、測試資料與計分函式。這次在 CPU 上用 llama-cpp-python 0.3.9 執行，採 ChatML 格式、溫度 0、上下文長度 4096，每題最多生成 256 個 token。上方的 vLLM 指令使用不同的推論設定。
+使用 [Qwen2.5-3B-Instruct-GGUF](https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF) 的 Q4_K_M 量化版作為基準。32 題各執行一次，沿用 [b58fc05 版](https://github.com/Peppasun0128/ai-agent-order-cs/tree/b58fc05f8a8377da068db96d4fc43fc9f907f3bb)的系統提示詞、測試資料與計分函式。這次在 CPU 上用 llama-cpp-python 0.3.9 執行，採 ChatML 格式、溫度 0、上下文長度 4096，每題最多生成 256 個 token。上方的 vLLM 指令使用不同的推論設定。
 
 | 指標 | 通過題數 | 比例 |
 | --- | ---: | ---: |
@@ -58,4 +58,4 @@ python -m lab2.eval
 
 ## LoRA 訓練紀錄
 
-依 [訓練紀錄](lab4/out_adapter/checkpoint-30/trainer_state.json)，每輪將 10 筆訓練步驟的 loss 取算術平均，三輪依序為 0.713、0.407、0.211。這些數值描述訓練過程。原始 LoRA 權重目前未能取得，尚無相同條件下的微調前後測試結果。
+依 [訓練紀錄](lab4/out_adapter/checkpoint-30/trainer_state.json)，每輪將 10 筆訓練步驟的 loss 取算術平均，三輪依序為 0.713、0.407、0.211。這三個數值反映模型在訓練資料上的平均損失。上表的客服評測結果來自量化基礎模型。
