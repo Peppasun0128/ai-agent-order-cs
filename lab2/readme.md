@@ -1,7 +1,7 @@
 # LAB 2：建立評估系統 - 測試集與指標設計
 
 ## 📌 學習目標
-建立可量化的評估系統：工具選擇率、參數正確率、端到端成功率。
+建立可量化的評估系統：格式合法率、工具名稱正確率、工具與參數完全相符率。
 
 學完本 Lab 後，你將能夠：
 - 設計 Function Calling 的測試案例
@@ -86,15 +86,13 @@ docker-compose up -d
 
 ### 評估指標
 
-本 Lab 實作三個核心指標：
+| 指標 | 分母 | 通過條件 |
+| --- | ---: | --- |
+| 工具呼叫格式合法率 `valid_rate` | 20 | 回覆為單一 JSON 物件，類型為 `tool_call`，工具已定義，參數符合該工具的 JSON Schema。 |
+| 工具名稱正確率 `tool_acc` | 20 | 呼叫的工具名稱與預期一致。參數填錯仍可單獨判斷工具選擇。 |
+| 工具與參數完全相符率 `args_exact` | 19 | 呼叫格式合法、工具正確，且參數與標註完全相符。 |
 
-| 指標 | 說明 |
-|------|------|
-| `valid_rate` | 格式合法率：LLM 是否輸出合法的 JSON |
-| `tool_acc` | 工具選擇準確率：是否選對工具 |
-| `args_exact` | 參數完全相符率：參數填充是否正確 |
-
----
+另外 9 題需要追問，3 題未標註預期行為。程式列出這 12 題的原始回覆供人工檢視，不計入上述指標。
 
 ## 🚀 執行評估
 
@@ -102,33 +100,7 @@ docker-compose up -d
 python -m lab2.eval
 ```
 
-這會：
-1. 載入 `eval_cases.json`
-2. 對每個案例呼叫 LLM
-3. 計算各項指標
-4. 輸出結果到終端機，並儲存至 `lab2_evaluation/eval_report.json`
-
-### 輸出範例
-
-```
-============================================================
-LAB2: Function Calling 評估
-============================================================
-載入 5 個測試案例
-開始評估...
-
-============================================================
-評估結果
-============================================================
-總案例數：5
-格式合法率   (valid_rate)：80.0%
-工具選擇準確率 (tool_acc)：60.0%
-參數完全相符率 (args_exact)：50.0%
-============================================================
-詳細報告：lab2_evaluation/eval_report.json
-```
-
----
+結果印到終端機，包含未通過案例及待人工檢視的回覆。請確認服務端已載入要評估的模型。若只要測試計分邏輯，可離線執行 `python -m unittest lab2.test_eval -v`。
 
 ## 📊 測試案例類型
 
@@ -153,63 +125,7 @@ LAB2: Function Calling 評估
 
 ## ✅ 練習任務
 
-`eval.py` 中有三處 `TODO`，請依序完成：
-
-### TODO 1：`tool_selection_correct`
-判斷工具選擇是否正確：
-- 若 `expect` 有 `"tool"` → 比對 `pred_tool == expect["tool"]`
-- 若 `expect` 沒有 `"tool"` → `pred_tool` 應為 `None`
-
-```python
-def tool_selection_correct(pred_tool, expect):
-    if "tool" in expect:
-        return ...          # 填入比對邏輯
-    return ...              # 填入沒有 tool 時的判斷
-```
-
-### TODO 2：`args_exact_match`
-判斷參數是否完全相符：
-- 若 `expect` 有 `"arguments"` → 比對 `pred_args == expect["arguments"]`
-- 若 `expect` 沒有 `"arguments"` → `pred_args` 應為 `None`
-
-```python
-def args_exact_match(pred_args, expect):
-    if "arguments" not in expect:
-        return ...          # 填入沒有預期參數時的判斷
-    return ...              # 填入有預期參數時的比對
-```
-
-### TODO 3：`run_one` 中的 JSON 提取與錯誤處理
-LLM 有可能輸出格式破損的 JSON，必須用 `try/except` 保護解析邏輯：
-
-```python
-try:
-    tool_call = extract_json_block(out)
-    if tool_call is None:
-        return pred           # LLM 沒有輸出 JSON（追問或直接回答，屬正常情況）
-    ok, err = validate_tool_call(tool_call)
-    pred["tool"]      = tool_call.get("name")
-    pred["arguments"] = tool_call.get("arguments")
-    pred["valid"]     = ok
-    pred["error"]     = err
-except Exception as e:
-    pred["error"] = f"json_parse_error:{e}"
-```
-
-思考看看：
-- `extract_json_block` 回傳 `None` 和拋出例外，分別代表什麼情況？
-- 為什麼要用 `except Exception` 而不是只抓 `json.JSONDecodeError`？
-
----
-
-### 延伸練習(Bonus)：擴充測試集
-將 `eval_cases.json` 擴充到 20-30 個案例，涵蓋：
-- [ ] 各種工具的正常呼叫
-- [ ] 不需要工具的情況（閒聊、概念問題）
-- [ ] 需要追問的情況
-- [ ] 參數格式邊界情況（例如訂單號格式錯誤）
-
----
+參考 `test_eval.py`，加入工具正確但參數值錯誤、資訊不足卻直接呼叫工具等案例，觀察各項指標及人工檢視清單。
 
 ## 🎯 設計要點
 
@@ -251,7 +167,7 @@ A: 取決於工具數量和複雜度。建議：
 - 涵蓋各種邊界情況
 
 **Q: 如何處理「追問」的評估？**
-A: 目前簡化處理：只標記 `should_ask_clarification`。進階做法是檢查 LLM 回覆是否真的在追問。
+A: 檢查標記為 `clarification` 的原始回覆，確認模型是否針對缺少的資訊追問，並避免過早呼叫工具。
 
 ---
 
